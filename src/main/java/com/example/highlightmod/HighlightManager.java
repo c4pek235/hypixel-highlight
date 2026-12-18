@@ -6,7 +6,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 
@@ -90,6 +89,18 @@ public final class HighlightManager {
 
     // ------------------------------------------------------------ scanning
 
+    /**
+     * True if the object's class, or any parent class, has this simple name.
+     * Used instead of EntityType constants / class imports, whose names and
+     * packages changed in 26.x. (26.x is unobfuscated, so the names are real.)
+     */
+    private static boolean isNamed(Object o, String simpleName) {
+        for (Class<?> c = o.getClass(); c != null; c = c.getSuperclass()) {
+            if (c.getSimpleName().equals(simpleName)) return true;
+        }
+        return false;
+    }
+
     public static void tick(Minecraft client) {
         ClientLevel level = client.level;
         LocalPlayer self = client.player;
@@ -110,13 +121,11 @@ public final class HighlightManager {
 
         AABB area = self.getBoundingBox().inflate(80.0);
         for (Entity e : level.getEntities((Entity) null, area, entity -> true)) {
-            EntityType<?> type = e.getType();
-
-            if (type == EntityType.ARMOR_STAND) {
+            if (isNamed(e, "ArmorStand")) {
                 if (matches(e.getCustomName())) nameTags.add(e);
             } else if (e instanceof LivingEntity living && living != self && living.isAlive()) {
                 // Real players use random (v4) UUIDs; Hypixel NPC/mob "players" don't.
-                if (type == EntityType.PLAYER && living.getUUID().version() == 4) continue;
+                if (isNamed(e, "Player") && living.getUUID().version() == 4) continue;
 
                 if (matches(living.getCustomName())) {
                     found.add(living.getId()); // mob carries its own matching name
