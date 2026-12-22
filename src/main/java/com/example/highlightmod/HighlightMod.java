@@ -6,6 +6,8 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
@@ -23,6 +25,40 @@ public class HighlightMod implements ClientModInitializer {
     public void onInitializeClient() {
         HighlightManager.load();
         ClientTickEvents.END_CLIENT_TICK.register(HighlightManager::tick);
+
+        CommissionTitle.load();
+        ClientTickEvents.END_CLIENT_TICK.register(CommissionTitle::tick);
+        HudElementRegistry.addLast(
+            Identifier.fromNamespaceAndPath("hypixelhighlight", "commission_title"),
+            CommissionTitle::render);
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) ->
+            dispatcher.register(
+                ClientCommands.literal("commtitle")
+                    .executes(ctx -> {
+                        CommissionTitle.requestEditor();
+                        return 1;
+                    })
+                    .then(ClientCommands.literal("toggle")
+                        .executes(ctx -> {
+                            CommissionTitle.enabled = !CommissionTitle.enabled;
+                            CommissionTitle.save();
+                            msg(ctx.getSource(), "Commission title " + (CommissionTitle.enabled ? "ON" : "OFF"), GREEN);
+                            return 1;
+                        }))
+                    .then(ClientCommands.literal("popup")
+                        .executes(ctx -> {
+                            CommissionTitle.popup = !CommissionTitle.popup;
+                            CommissionTitle.save();
+                            msg(ctx.getSource(), CommissionTitle.popup
+                                ? "Title shows only when progress changes" : "Title always shows", GREEN);
+                            return 1;
+                        }))
+                    .then(ClientCommands.literal("color")
+                        .then(ClientCommands.argument("hex", StringArgumentType.word())
+                            .executes(ctx -> titleColor(ctx.getSource(),
+                                StringArgumentType.getString(ctx, "hex")))))
+            )
+        );
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) ->
             dispatcher.register(
@@ -52,6 +88,17 @@ public class HighlightMod implements ClientModInitializer {
     private static void msg(FabricClientCommandSource src, String text, int rgb) {
         src.sendFeedback(Component.literal("[Highlight] ").withColor(GOLD)
             .append(Component.literal(text).withColor(rgb)));
+    }
+
+    private static int titleColor(FabricClientCommandSource src, String hex) {
+        try {
+            CommissionTitle.color = Integer.parseInt(hex.replace("#", ""), 16) & 0xFFFFFF;
+            CommissionTitle.save();
+            msg(src, "Title colour set to #" + String.format("%06x", CommissionTitle.color), GREEN);
+        } catch (NumberFormatException e) {
+            msg(src, "Use a hex colour like ff0000 (red) or 00ffff (cyan).", RED);
+        }
+        return 1;
     }
 
     private static int help(FabricClientCommandSource src) {
