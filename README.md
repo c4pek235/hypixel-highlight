@@ -20,12 +20,15 @@ Your list is saved in `config/hypixel-highlight.txt`.
 
 ## Commission title
 
-Shows progress of your `... Collector` commissions as movable on-screen text.
+Shows one `... Collector` commission with its item icon: your focused one, or the one closest to done.
 Turn on the Commissions widget in `/tablist` first.
 
 | Command | What it does |
 |---|---|
-| `/commtitle` | Drag to move, scroll to resize, Esc to save |
+| `/commtitle` | Edit GUI: drag to move, scroll to resize, arrows to nudge, R to reset, Esc to save |
+| `/commtitle next` | Focus the next collector commission |
+| `/commtitle focus umber` | Focus by name (`focus auto` to undo) |
+| `/commtitle icon` | Icon left, right or off |
 | `/commtitle toggle` | Turn it on/off |
 | `/commtitle popup` | Switch between always shown and shown for 4s on progress change |
 | `/commtitle color ff0000` | Change the colour (DONE is always green) |

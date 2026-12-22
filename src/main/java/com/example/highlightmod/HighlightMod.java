@@ -38,6 +38,36 @@ public class HighlightMod implements ClientModInitializer {
                         CommissionTitle.requestEditor();
                         return 1;
                     })
+                    .then(ClientCommands.literal("next")
+                        .executes(ctx -> {
+                            String name = CommissionTitle.next();
+                            msg(ctx.getSource(), name == null
+                                ? "No collector commissions found" : "Focusing: " + name,
+                                name == null ? RED : GREEN);
+                            return 1;
+                        }))
+                    .then(ClientCommands.literal("focus")
+                        .then(ClientCommands.argument("name", StringArgumentType.greedyString())
+                            .executes(ctx -> {
+                                String name = StringArgumentType.getString(ctx, "name")
+                                    .trim().toLowerCase(java.util.Locale.ROOT);
+                                CommissionTitle.focus = name.equals("auto") ? "" : name;
+                                CommissionTitle.save();
+                                msg(ctx.getSource(), CommissionTitle.focus.isEmpty()
+                                    ? "Showing the one closest to done" : "Focusing: " + name, GREEN);
+                                return 1;
+                            })))
+                    .then(ClientCommands.literal("icon")
+                        .executes(ctx -> {
+                            CommissionTitle.icon = switch (CommissionTitle.icon) {
+                                case "left" -> "right";
+                                case "right" -> "off";
+                                default -> "left";
+                            };
+                            CommissionTitle.save();
+                            msg(ctx.getSource(), "Icon: " + CommissionTitle.icon, GREEN);
+                            return 1;
+                        }))
                     .then(ClientCommands.literal("toggle")
                         .executes(ctx -> {
                             CommissionTitle.enabled = !CommissionTitle.enabled;
