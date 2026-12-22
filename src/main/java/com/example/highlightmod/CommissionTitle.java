@@ -161,6 +161,14 @@ public final class CommissionTitle {
             case "Aquamarine" -> "blue_stained_glass";
             case "Peridot" -> "green_stained_glass";
             case "Citrine" -> "brown_stained_glass";
+            case "Ruby" -> "red_stained_glass";
+            case "Amber" -> "orange_stained_glass";
+            case "Jade" -> "lime_stained_glass";
+            case "Sapphire" -> "light_blue_stained_glass";
+            case "Amethyst" -> "purple_stained_glass";
+            case "Topaz" -> "yellow_stained_glass";
+            case "Jasper" -> "magenta_stained_glass";
+            case "Opal" -> "white_stained_glass";
             default -> "diamond_pickaxe";
         };
         return new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(id)));
