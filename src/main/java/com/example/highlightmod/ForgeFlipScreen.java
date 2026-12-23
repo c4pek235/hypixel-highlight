@@ -8,6 +8,7 @@ import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -19,13 +20,19 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ResolvableProfile;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.io.Reader;
+import java.io.Writer;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -33,8 +40,10 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
+import java.util.zip.GZIPInputStream;
 
 /** Litematica material list look-alike showing Bazaar forge flips. */
 public class ForgeFlipScreen extends Screen {
@@ -54,7 +63,7 @@ public class ForgeFlipScreen extends Screen {
     /** buy = what instant buy costs, sell = what instant sell pays. 0 = no orders. */
     private record Price(double buy, double sell) {}
 
-    private record Flip(Recipe recipe, double cost, double profit, double perHour) {}
+    private record Flip(Recipe recipe, double profit, double perHour, long seconds, boolean auction) {}
 
     /** One line of the list: a flip, or one of its materials (material != null). */
     private record Row(Flip flip, Item material) {}
@@ -70,6 +79,12 @@ public class ForgeFlipScreen extends Screen {
     private static final Map<String, ItemStack> stacks = new HashMap<>();
     private static final Set<String> expanded = new HashSet<>();
     private static boolean sellOffer = true;
+    private static boolean quickForge = false; // Quick Forge 20: forging takes 70% of the time
+
+    // Lowest BIN by NotEnoughUpdates item id, from the server NotEnoughUpdates itself uses
+    private static volatile Map<String, Double> bins = Map.of();
+    private static volatile boolean fetchingBins = false;
+    private static volatile boolean binsFailed = false;
 
     private static volatile Map<String, Price> prices = Map.of();
     private static volatile long fetchedAt = 0;
@@ -90,6 +105,7 @@ public class ForgeFlipScreen extends Screen {
         if (open) {
             open = false;
             loadRecipes();
+            loadSettings();
             stacks.clear(); // the server resource pack may have changed
             client.gui.setScreen(new ForgeFlipScreen());
         }
@@ -110,12 +126,48 @@ public class ForgeFlipScreen extends Screen {
         }
     }
 
+    private static HttpRequest get(String url) {
+        return HttpRequest.newBuilder(URI.create(url))
+            .header("User-Agent", "hypixel-highlight")
+            .timeout(Duration.ofSeconds(15)).build();
+    }
+
+    private static void fetchBins() {
+        if (fetchingBins) return;
+        fetchingBins = true;
+        HTTP.sendAsync(get("https://moulberry.codes/lowestbin.json.gz"), HttpResponse.BodyHandlers.ofByteArray())
+            .thenApply(response -> {
+                if (response.statusCode() != 200) throw new IllegalStateException("HTTP " + response.statusCode());
+                return parseBins(response.body());
+            })
+            .whenComplete((result, failure) -> {
+                if (failure == null) bins = result; // keep the old prices if it failed
+                binsFailed = failure != null;
+                fetchingBins = false;
+            });
+    }
+
+    private static Map<String, Double> parseBins(byte[] body) {
+        try {
+            boolean gzipped = body.length > 2 && body[0] == (byte) 0x1f && body[1] == (byte) 0x8b;
+            var stream = new ByteArrayInputStream(body);
+            String json = new String((gzipped ? new GZIPInputStream(stream) : stream).readAllBytes(),
+                StandardCharsets.UTF_8);
+            Map<String, Double> found = new HashMap<>();
+            for (var entry : JsonParser.parseString(json).getAsJsonObject().entrySet()) {
+                found.put(entry.getKey(), entry.getValue().getAsDouble());
+            }
+            return found;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     private static void fetch() {
+        fetchBins();
         if (fetching) return;
         fetching = true;
-        HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.hypixel.net/v2/skyblock/bazaar"))
-            .timeout(Duration.ofSeconds(15)).build();
-        HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+        HTTP.sendAsync(get("https://api.hypixel.net/v2/skyblock/bazaar"), HttpResponse.BodyHandlers.ofString())
             .thenApply(response -> parse(response.body()))
             .whenComplete((result, failure) -> {
                 if (failure == null) {
@@ -146,26 +198,87 @@ public class ForgeFlipScreen extends Screen {
         return orders.isEmpty() ? 0 : orders.get(0).getAsJsonObject().get("pricePerUnit").getAsDouble();
     }
 
+    private static boolean onBazaar(String id) {
+        return prices.containsKey(id);
+    }
+
+    private static double bin(String id) {
+        return bins.getOrDefault(id.replace(':', '-'), 0.0);
+    }
+
+    /** What one of this costs: Bazaar instant buy, else lowest BIN. 0 = no price. */
+    private static double buyPrice(String id) {
+        Price p = prices.get(id);
+        return p != null ? p.buy() : bin(id);
+    }
+
+    /** Coins received for selling one BIN, after the listing fee and the claim tax. */
+    private static double afterAuctionFees(double price) {
+        double listing = price > 100_000_000 ? 0.025 : price >= 10_000_000 ? 0.02 : 0.01;
+        double claimed = price > 1_000_000 ? Math.max(1_000_000, price * 0.99) : price;
+        return claimed - price * listing;
+    }
+
     private static List<Flip> flips() {
-        Map<String, Price> now = prices;
         List<Flip> list = new ArrayList<>();
+        if (prices.isEmpty()) return list; // without it every Bazaar item would look auction-only
         next:
         for (Recipe r : recipes) {
-            Price out = now.get(r.id);
-            if (out == null) continue;
-            double unit = sellOffer ? out.buy() : out.sell();
-            if (unit <= 0) continue;
+            Price out = prices.get(r.id);
+            boolean auction = out == null;
+            double income;
+            if (auction) {
+                double price = bin(r.id);
+                if (price <= 0) continue;
+                income = afterAuctionFees(price) * r.count;
+            } else {
+                double unit = sellOffer ? out.buy() : out.sell();
+                if (unit <= 0) continue;
+                income = unit * r.count * (1 - TAX);
+            }
             double cost = r.coins;
             for (Item in : r.inputs) {
-                Price p = now.get(in.id);
-                if (p == null || p.buy() <= 0) continue next;
-                cost += p.buy() * in.qty;
+                double price = buyPrice(in.id);
+                if (price <= 0) continue next;
+                cost += price * in.qty;
             }
-            double profit = unit * r.count * (1 - TAX) - cost;
-            list.add(new Flip(r, cost, profit, profit * 3600 / Math.max(1, r.seconds)));
+            long seconds = Math.max(1, quickForge ? Math.round(r.seconds * 0.7) : r.seconds);
+            double profit = income - cost;
+            list.add(new Flip(r, profit, profit * 3600 / seconds, seconds, auction));
         }
         list.sort(Comparator.comparingDouble(Flip::perHour).reversed());
         return list;
+    }
+
+    private static String duration(long seconds) {
+        long d = seconds / 86400, h = seconds % 86400 / 3600, m = seconds % 3600 / 60;
+        if (d > 0) return d + "d " + h + "h";
+        if (h > 0) return h + "h " + m + "m";
+        if (m > 0) return m + "m " + seconds % 60 + "s";
+        return seconds + "s";
+    }
+
+    private static Path settingsFile() {
+        return FabricLoader.getInstance().getConfigDir().resolve("hypixel-highlight-forge.properties");
+    }
+
+    private static void loadSettings() {
+        if (!Files.exists(settingsFile())) return;
+        Properties p = new Properties();
+        try (Reader reader = Files.newBufferedReader(settingsFile())) {
+            p.load(reader);
+            sellOffer = Boolean.parseBoolean(p.getProperty("sellOffer", "true"));
+            quickForge = Boolean.parseBoolean(p.getProperty("quickForge", "false"));
+        } catch (IOException ignored) {}
+    }
+
+    private static void saveSettings() {
+        Properties p = new Properties();
+        p.setProperty("sellOffer", String.valueOf(sellOffer));
+        p.setProperty("quickForge", String.valueOf(quickForge));
+        try (Writer writer = Files.newBufferedWriter(settingsFile())) {
+            p.store(writer, "Forge flips");
+        } catch (IOException ignored) {}
     }
 
     private static List<Row> rows() {
@@ -174,22 +287,28 @@ public class ForgeFlipScreen extends Screen {
             rows.add(new Row(flip, null));
             if (expanded.contains(flip.recipe().id)) {
                 for (Item in : flip.recipe().inputs) rows.add(new Row(flip, in));
+                if (flip.recipe().coins > 0) {
+                    Item fee = new Item();
+                    fee.name = "Coins";
+                    fee.item = "minecraft:gold_nugget";
+                    rows.add(new Row(flip, fee));
+                }
             }
         }
         return rows;
     }
 
     // Layout
-    private int panelWidth() { return Math.min(420, this.width - 16); }
+    private int panelWidth() { return Math.min(480, this.width - 16); }
     private int left() { return (this.width - panelWidth()) / 2; }
     private int listTop() { return 44; }
     private int listBottom() { return this.height - 32; }
     private int visibleRows() { return Math.max(1, (listBottom() - listTop()) / ROW); }
 
-    /** Buttons as {x, width}: sell mode, refresh, close. */
+    /** Buttons as {x, width}: sell mode, Quick Forge, refresh, close. */
     private int[][] buttons() {
         int x = left();
-        return new int[][] {{x, 110}, {x + 114, 60}, {x + 178, 60}};
+        return new int[][] {{x, 90}, {x + 94, 120}, {x + 218, 55}, {x + 277, 45}};
     }
 
     @Override
@@ -198,11 +317,13 @@ public class ForgeFlipScreen extends Screen {
         int x = left();
         int w = panelWidth();
         int right = x + w;
-        int perHourRight = right - 80;
+        int perHourRight = right - 114; // then Bonus, then Time
 
         g.text(this.font, "Forge Flips", x, 12, 0xFFFFFFFF, true);
         String status = error != null ? error
             : prices.isEmpty() ? "Loading Bazaar prices..."
+            : binsFailed && bins.isEmpty() ? "No Auction House prices"
+            : bins.isEmpty() ? "Loading Auction House prices..."
             : "Updated " + (System.currentTimeMillis() - fetchedAt) / 1000 + "s ago";
         g.text(this.font, status, right - this.font.width(status), 12,
             error != null ? 0xFFFF5555 : 0xFFAAAAAA, true);
@@ -211,7 +332,8 @@ public class ForgeFlipScreen extends Screen {
         g.outline(x, 26, w, listBottom() - 26, 0xFF999999);
         g.text(this.font, "Item", x + 34, 31, 0xFFFFFFFF, true);
         rightText(g, "Profit/h", perHourRight, 31, 0xFFFFFFFF);
-        rightText(g, "Bonus", right - 6, 31, 0xFFFFFFFF);
+        rightText(g, "Bonus", right - 58, 31, 0xFFFFFFFF);
+        rightText(g, "Time", right - 6, 31, 0xFFFFFFFF);
 
         List<Row> rows = rows();
         scroll = Math.clamp(scroll, 0, Math.max(0, rows.size() - visibleRows()));
@@ -222,13 +344,14 @@ public class ForgeFlipScreen extends Screen {
             g.fill(x + 1, y, right - 1, y + ROW,
                 hot ? 0x60FFFFFF : (scroll + i) % 2 == 0 ? 0x20FFFFFF : 0x10FFFFFF);
             if (row.material() == null) drawFlip(g, row.flip(), x, y, perHourRight, right);
-            else drawMaterial(g, row.material(), x, y, right);
+            else drawMaterial(g, row.material(), row.flip().recipe().coins, x, y, right);
         }
         if (rows.isEmpty() && !prices.isEmpty()) {
-            g.centeredText(this.font, "No Bazaar forge flips found", this.width / 2, listTop() + 8, 0xFFAAAAAA);
+            g.centeredText(this.font, "No forge flips found", this.width / 2, listTop() + 8, 0xFFAAAAAA);
         }
 
-        String[] labels = {sellOffer ? "Sell: offer" : "Sell: instant", "Refresh", "Close"};
+        String[] labels = {sellOffer ? "Sell: offer" : "Sell: instant",
+            "Quick Forge 20: " + (quickForge ? "ON" : "OFF"), "Refresh", "Close"};
         int[][] buttons = buttons();
         int top = this.height - 26;
         for (int i = 0; i < buttons.length; i++) {
@@ -245,20 +368,26 @@ public class ForgeFlipScreen extends Screen {
         Recipe r = f.recipe();
         g.item(stack(r.id, r.item, r.skin, r.model), x + 14, y + 1);
         g.text(this.font, expanded.contains(r.id) ? "▼" : "▶", x + 4, y + 5, 0xFFFFFFFF, true);
-        String name = r.count > 1 ? r.name + " x" + r.count : r.name;
+        String name = (f.auction() ? "[AH] " : "") + r.name + (r.count > 1 ? " x" + r.count : "");
         g.text(this.font, this.font.plainSubstrByWidth(name, perHourRight - x - 90),
             x + 34, y + 5, 0xFFFFFFFF, true);
         rightText(g, coins(f.perHour()), perHourRight, y + 5, colour(f.perHour()));
-        rightText(g, coins(f.profit()), right - 6, y + 5, colour(f.profit()));
+        rightText(g, coins(f.profit()), right - 58, y + 5, colour(f.profit()));
+        rightText(g, duration(f.seconds()), right - 6, y + 5, 0xFFAAAAAA);
     }
 
-    private void drawMaterial(GuiGraphicsExtractor g, Item m, int x, int y, int right) {
-        Price p = prices.get(m.id);
-        if (p == null) return;
+    private void drawMaterial(GuiGraphicsExtractor g, Item m, double fee, int x, int y, int right) {
+        if (m.id == null) { // the coin cost of the recipe
+            g.item(stack("SKYBLOCK_COIN", m.item, null, null), x + 30, y + 1);
+            g.text(this.font, m.name, x + 50, y + 5, 0xFFDDDDDD, true);
+            rightText(g, coins(fee), right - 6, y + 5, 0xFFFFFF55);
+            return;
+        }
+        double each = buyPrice(m.id);
         g.item(stack(m.id, m.item, m.skin, m.model), x + 30, y + 1);
-        String price = coins(p.buy()) + " each = " + coins(p.buy() * m.qty);
+        String price = coins(each) + " each = " + coins(each * m.qty);
         int priceWidth = this.font.width(price);
-        g.text(this.font, this.font.plainSubstrByWidth(m.qty + "x " + m.name, right - x - 62 - priceWidth),
+        g.text(this.font, this.font.plainSubstrByWidth((onBazaar(m.id) ? "" : "[AH] ") + m.qty + "x " + m.name, right - x - 62 - priceWidth),
             x + 50, y + 5, 0xFFDDDDDD, true);
         rightText(g, price, right - 6, y + 5, 0xFFFFFF55);
     }
@@ -314,8 +443,10 @@ public class ForgeFlipScreen extends Screen {
             for (int i = 0; i < buttons.length; i++) {
                 if (mx < buttons[i][0] || mx >= buttons[i][0] + buttons[i][1]) continue;
                 if (i == 0) sellOffer = !sellOffer;
-                else if (i == 1) fetch();
+                else if (i == 1) quickForge = !quickForge;
+                else if (i == 2) fetch();
                 else onClose();
+                if (i < 2) saveSettings();
             }
             return true;
         }
@@ -327,11 +458,12 @@ public class ForgeFlipScreen extends Screen {
         if (row.material() == null) {
             String id = row.flip().recipe().id;
             if (!expanded.remove(id)) expanded.add(id);
-        } else if (this.minecraft.getConnection() != null) {
-            // Gemstone names start with a symbol the Bazaar search does not want
+        } else if (row.material().id != null && this.minecraft.getConnection() != null) {
+            // Gemstone names start with a symbol the search does not want
             String name = row.material().name.replaceFirst("^[^A-Za-z0-9]+", "");
+            String command = onBazaar(row.material().id) ? "bz " : "ahs ";
             onClose();
-            this.minecraft.getConnection().sendCommand("bz " + name);
+            this.minecraft.getConnection().sendCommand(command + name);
         }
         return true;
     }

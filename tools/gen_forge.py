@@ -19,6 +19,9 @@ def bazaar_id(i):
 def info(i):
     d = items.get(i, {})
     name = re.sub("§.", "", d.get("displayname", i.replace("_", " ").title()))
+    if "{LVL}" in name:  # pets: "[Lvl {LVL}] Ammonite"
+        rarity = ["Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic"][int(i.split(";")[1])]
+        name = f"{rarity} {name.split('] ')[-1]} Pet"
     out = {"id": bazaar_id(i), "name": name, "item": d.get("itemid", "minecraft:paper")}
     m = re.search(r'Value:"([A-Za-z0-9+/=]+)"', d.get("nbttag", ""))
     if m:

@@ -37,14 +37,15 @@ Turn on the Commissions widget in `/tablist` first.
 
 `/forgeflip` opens a material-list style window of forge recipes, best profit/h first.
 
-- Click a flip to show or hide its materials and their Bazaar instant buy prices.
-- Click a material to run `/bz <material>` (needs a Booster Cookie, like typing it yourself).
-- **Profit/h** is profit for one forge slot divided by the base forge time (no Quick Forge).
-- **Bonus** is the total profit from one forge.
-- The sell button switches between sell offer and instant sell. 1.25% Bazaar tax is taken off.
-- Only flips whose result and materials are all on the Bazaar are listed (no Auction House items).
+- Click a flip to show or hide its materials. Bazaar items use the instant buy price, others the lowest BIN (`[AH]`).
+- Click a material to run `/bz <material>` or `/ahs <material>` (needs a Booster Cookie).
+- **Profit/h** is profit for one forge slot divided by the forge time.
+- **Bonus** is the total profit from one forge, **Time** is how long it takes.
+- **Quick Forge 20** button: turn it on if you have the perk maxed (30% shorter forge time).
+- The sell button switches Bazaar results between sell offer and instant sell (1.25% tax).
+- Auction House results assume selling at the lowest BIN, minus listing fee and claim tax.
 
-Prices come from `api.hypixel.net` and refresh every minute while the window is open.
+Bazaar prices come from `api.hypixel.net`, lowest BIN from `moulberry.codes` (used by NotEnoughUpdates).
 Recipes are from [NotEnoughUpdates-REPO](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO)
 (MIT, Copyright (c) 2020 Moulberry). Refresh them with `python3 tools/gen_forge.py <path to that repo>`.
 
