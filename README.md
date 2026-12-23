@@ -45,7 +45,7 @@ Turn on the Commissions widget in `/tablist` first.
 - The sell button switches Bazaar results between sell offer and instant sell (1.25% tax).
 - Auction House results assume selling at the lowest BIN, minus listing fee and claim tax.
 
-Bazaar prices come from `api.hypixel.net`, lowest BIN from `moulberry.codes` (used by NotEnoughUpdates).
+Bazaar prices come from `api.hypixel.net`, lowest BIN from `api.eliteskyblock.com` (used by SkyHanni).
 Recipes are from [NotEnoughUpdates-REPO](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO)
 (MIT, Copyright (c) 2020 Moulberry). Refresh them with `python3 tools/gen_forge.py <path to that repo>`.
 

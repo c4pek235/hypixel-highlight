@@ -81,10 +81,10 @@ public class ForgeFlipScreen extends Screen {
     private static boolean sellOffer = true;
     private static boolean quickForge = false; // Quick Forge 20: forging takes 70% of the time
 
-    // Lowest BIN by NotEnoughUpdates item id, from the server NotEnoughUpdates itself uses
+    // Lowest BIN by NotEnoughUpdates item id, from EliteSkyblock (the source SkyHanni uses)
     private static volatile Map<String, Double> bins = Map.of();
     private static volatile boolean fetchingBins = false;
-    private static volatile boolean binsFailed = false;
+    private static volatile String binError = null;
 
     private static volatile Map<String, Price> prices = Map.of();
     private static volatile long fetchedAt = 0;
@@ -135,14 +135,19 @@ public class ForgeFlipScreen extends Screen {
     private static void fetchBins() {
         if (fetchingBins) return;
         fetchingBins = true;
-        HTTP.sendAsync(get("https://moulberry.codes/lowestbin.json.gz"), HttpResponse.BodyHandlers.ofByteArray())
+        HTTP.sendAsync(get("https://api.eliteskyblock.com/resources/auctions/neu?mode=smooth"), HttpResponse.BodyHandlers.ofByteArray())
             .thenApply(response -> {
                 if (response.statusCode() != 200) throw new IllegalStateException("HTTP " + response.statusCode());
                 return parseBins(response.body());
             })
             .whenComplete((result, failure) -> {
-                if (failure == null) bins = result; // keep the old prices if it failed
-                binsFailed = failure != null;
+                if (failure == null) {
+                    bins = result; // keep the old prices if it failed
+                    binError = null;
+                } else {
+                    Throwable cause = failure.getCause() != null ? failure.getCause() : failure;
+                    binError = cause.getMessage() != null ? cause.getMessage() : cause.getClass().getSimpleName();
+                }
                 fetchingBins = false;
             });
     }
@@ -322,11 +327,11 @@ public class ForgeFlipScreen extends Screen {
         g.text(this.font, "Forge Flips", x, 12, 0xFFFFFFFF, true);
         String status = error != null ? error
             : prices.isEmpty() ? "Loading Bazaar prices..."
-            : binsFailed && bins.isEmpty() ? "No Auction House prices"
+            : binError != null && bins.isEmpty() ? "No AH prices: " + this.font.plainSubstrByWidth(binError, 180)
             : bins.isEmpty() ? "Loading Auction House prices..."
-            : "Updated " + (System.currentTimeMillis() - fetchedAt) / 1000 + "s ago";
+            : bins.size() + " AH prices, updated " + (System.currentTimeMillis() - fetchedAt) / 1000 + "s ago";
         g.text(this.font, status, right - this.font.width(status), 12,
-            error != null ? 0xFFFF5555 : 0xFFAAAAAA, true);
+            error != null || (binError != null && bins.isEmpty()) ? 0xFFFF5555 : 0xFFAAAAAA, true);
 
         g.fill(x, 26, right, listBottom(), 0xC0000000);
         g.outline(x, 26, w, listBottom() - 26, 0xFF999999);
