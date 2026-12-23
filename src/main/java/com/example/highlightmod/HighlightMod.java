@@ -26,6 +26,15 @@ public class HighlightMod implements ClientModInitializer {
         HighlightManager.load();
         ClientTickEvents.END_CLIENT_TICK.register(HighlightManager::tick);
 
+        ClientTickEvents.END_CLIENT_TICK.register(ForgeFlipScreen::tick);
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) ->
+            dispatcher.register(
+                ClientCommands.literal("forgeflip")
+                    .executes(ctx -> {
+                        ForgeFlipScreen.request();
+                        return 1;
+                    })));
+
         CommissionTitle.load();
         ClientTickEvents.END_CLIENT_TICK.register(CommissionTitle::tick);
         HudElementRegistry.addLast(

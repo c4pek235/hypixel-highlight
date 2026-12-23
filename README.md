@@ -33,6 +33,21 @@ Turn on the Commissions widget in `/tablist` first.
 | `/commtitle popup` | Switch between always shown and shown for 4s on progress change |
 | `/commtitle color ff0000` | Change the colour (DONE is always green) |
 
+## Forge flips
+
+`/forgeflip` opens a material-list style window of forge recipes, best profit/h first.
+
+- Click a flip to show or hide its materials and their Bazaar instant buy prices.
+- Click a material to run `/bz <material>` (needs a Booster Cookie, like typing it yourself).
+- **Profit/h** is profit for one forge slot divided by the base forge time (no Quick Forge).
+- **Bonus** is the total profit from one forge.
+- The sell button switches between sell offer and instant sell. 1.25% Bazaar tax is taken off.
+- Only flips whose result and materials are all on the Bazaar are listed (no Auction House items).
+
+Prices come from `api.hypixel.net` and refresh every minute while the window is open.
+Recipes are from [NotEnoughUpdates-REPO](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO)
+(MIT, Copyright (c) 2020 Moulberry). Refresh them with `python3 tools/gen_forge.py <path to that repo>`.
+
 ## Build
 
 This was written against the Fabric 26.2 setup (Mojang names, plugin `net.fabricmc.fabric-loom`),
