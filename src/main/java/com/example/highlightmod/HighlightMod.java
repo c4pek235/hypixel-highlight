@@ -26,6 +26,8 @@ public class HighlightMod implements ClientModInitializer {
         HighlightManager.load();
         ClientTickEvents.END_CLIENT_TICK.register(HighlightManager::tick);
 
+        CommissionClaimKey.register();
+
         CommissionTitle.load();
         ClientTickEvents.END_CLIENT_TICK.register(CommissionTitle::tick);
         HudElementRegistry.addLast(

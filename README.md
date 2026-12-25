@@ -33,6 +33,14 @@ Turn on the Commissions widget in `/tablist` first.
 | `/commtitle popup` | Switch between always shown and shown for 4s on progress change |
 | `/commtitle color ff0000` | Change the colour (DONE is always green) |
 
+## Claim commission key
+
+Bind **Claim commission** in Options > Controls > Key Binds (unbound by default).
+With the Commissions menu open, each press claims the first completed commission.
+Press again for the next one. It does not open the menu for you.
+
+Hypixel treats anything not clearly allowed as disallowed, so use this at your own risk.
+
 ## Build
 
 This was written against the Fabric 26.2 setup (Mojang names, plugin `net.fabricmc.fabric-loom`),
