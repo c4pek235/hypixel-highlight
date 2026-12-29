@@ -47,9 +47,9 @@ Hypixel treats anything not clearly allowed as disallowed, so use this at your o
 
 - Open each sack, backpack and ender chest page once so the mod can remember it. Open it again after it changes.
   `/craftflip reset` forgets everything (for example after switching profile). Gemstone and rune sacks are not read.
-- **Margin**: extra coins compared with selling your materials as they are (plus anything you buy), as a percentage.
+- **Margin**: how much of the sale price is extra profit (0-100%). Red under 10%, yellow under 30%, else green.
 - **Gain**: that extra profit for one craft. **Sold/day**: 7-day average demand.
-- **Gain/day** assumes you get 10% of daily sales. The list is sorted by it.
+- **Gain/day** assumes you get 10% of daily sales. Click a column title to sort by it (highest first), click again for lowest first.
 - Click a flip for its materials; click one you need to buy to open it.
 - **Mostly mine** only shows crafts where at least half of the material value is already yours.
 - Recipe requirements (collections etc.) are shown but not checked.

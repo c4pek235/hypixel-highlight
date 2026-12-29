@@ -109,6 +109,11 @@ public class CraftFlipScreen extends Screen {
     private static volatile boolean fetchingSales = false;
     private static volatile long salesNotBefore = 0;
 
+    // Column sorting: 0 margin, 1 gain, 2 sold/day, 3 gain/day
+    private static final String[] COLUMNS = {"Margin", "Gain", "Sold/day", "Gain/day"};
+    private static int sortColumn = 3;
+    private static boolean lowestFirst = false;
+
     private List<Flip> flips = List.of();
     private long computedAt = 0;
     private int scroll = 0;
@@ -395,10 +400,31 @@ public class CraftFlipScreen extends Screen {
             double perDay = p != null ? p.boughtPerDay() : s != null ? s.perDay() : -1;
             double gainPerDay = perDay < 0 ? 0
                 : gain * Math.min(crafts, perDay * MARKET_SHARE / r.count);
-            list.add(new Flip(r, plan, crafts, sale, cost, gain, gain / cost, perDay, gainPerDay));
+            list.add(new Flip(r, plan, crafts, sale, cost, gain, gain / sale, perDay, gainPerDay));
         }
-        list.sort(Comparator.comparingDouble(Flip::gainPerDay).thenComparingDouble(Flip::margin).reversed());
-        return list.size() > 60 ? new ArrayList<>(list.subList(0, 60)) : list;
+        Comparator<Double> order = lowestFirst ? Comparator.naturalOrder() : Comparator.reverseOrder();
+        list.sort(Comparator.<Flip, Boolean>comparing(f -> unknown(f, sortColumn)) // "?" always last
+            .thenComparing(f -> value(f, sortColumn), order));
+        return list;
+    }
+
+    private static boolean unknown(Flip f, int column) {
+        return column >= 2 && f.perDay() < 0;
+    }
+
+    private static double value(Flip f, int column) {
+        return switch (column) {
+            case 0 -> f.margin();
+            case 1 -> f.gain();
+            case 2 -> f.perDay();
+            default -> f.gainPerDay();
+        };
+    }
+
+    /** Right edge of each sortable column. */
+    private int[] columnRights() {
+        int right = left() + panelWidth();
+        return new int[] {right - 168, right - 112, right - 60, right - 6};
     }
 
     private List<Row> rows() {
@@ -448,9 +474,10 @@ public class CraftFlipScreen extends Screen {
         int x = left();
         int w = panelWidth();
         int right = x + w;
-        int marginRight = right - 168;
-        int gainRight = right - 112;
-        int soldRight = right - 60;
+        int[] columns = columnRights();
+        int marginRight = columns[0];
+        int gainRight = columns[1];
+        int soldRight = columns[2];
 
         g.text(this.font, "Craft Flips", x, 12, 0xFFFFFFFF, true);
         String status = error != null ? error
@@ -463,10 +490,11 @@ public class CraftFlipScreen extends Screen {
         g.fill(x, 26, right, listBottom(), 0xC0000000);
         g.outline(x, 26, w, listBottom() - 26, 0xFF999999);
         g.text(this.font, "Craft", x + 34, 31, 0xFFFFFFFF, true);
-        rightText(g, "Margin", marginRight, 31, 0xFFFFFFFF);
-        rightText(g, "Gain", gainRight, 31, 0xFFFFFFFF);
-        rightText(g, "Sold/day", soldRight, 31, 0xFFFFFFFF);
-        rightText(g, "Gain/day", right - 6, 31, 0xFFFFFFFF);
+        for (int i = 0; i < COLUMNS.length; i++) {
+            boolean hot = columnAt(mouseX, mouseY) == i;
+            String label = (i == sortColumn ? (lowestFirst ? "▲" : "▼") : "") + COLUMNS[i];
+            rightText(g, label, columns[i], 31, i == sortColumn ? 0xFFFFFF55 : hot ? 0xFFFFFFFF : 0xFFAAAAAA);
+        }
 
         List<Row> rows = rows();
         scroll = Math.clamp(scroll, 0, Math.max(0, rows.size() - visibleRows()));
@@ -490,9 +518,10 @@ public class CraftFlipScreen extends Screen {
                 String label = (prices.containsKey(r.id) ? "" : "[AH] ") + name(r.id) + " x" + f.crafts() * r.count;
                 g.text(this.font, this.font.plainSubstrByWidth(label, marginRight - x - 80),
                     x + 34, y + 5, 0xFFFFFFFF, true);
-                // Margin: red under 5%, yellow under 20%, green from there
-                rightText(g, String.format("%.0f%%", f.margin() * 100), marginRight, y + 5,
-                    f.margin() >= 0.20 ? 0xFF55FF55 : f.margin() >= 0.05 ? 0xFFFFFF55 : 0xFFFF5555);
+                // Margin: how much of the sale price is extra profit, never above 100%
+                double m = f.margin() * 100;
+                rightText(g, Math.round(m) + "%", marginRight, y + 5,
+                    m >= 30 ? 0xFF55FF55 : m >= 10 ? 0xFFFFFF55 : 0xFFFF5555);
                 rightText(g, coins(f.gain()), gainRight, y + 5, 0xFF55FF55);
                 boolean bazaar = prices.containsKey(r.id);
                 double high = bazaar ? 1000 : 20;
@@ -520,6 +549,18 @@ public class CraftFlipScreen extends Screen {
             g.outline(bx, top, bw, 20, hot ? 0xFFFFFFFF : 0xFF999999);
             g.centeredText(this.font, labels[i], bx + bw / 2, top + 6, 0xFFFFFFFF);
         }
+    }
+
+    /** Which column header is under the mouse, or -1. */
+    private int columnAt(double mx, double my) {
+        if (my < 26 || my >= listTop()) return -1;
+        int[] rights = columnRights();
+        int from = rights[0] - 52;
+        for (int i = 0; i < rights.length; i++) {
+            if (mx >= from && mx < rights[i] + 3) return i;
+            from = rights[i] + 3;
+        }
+        return -1;
     }
 
     /** Amounts are for one craft. */
@@ -590,6 +631,14 @@ public class CraftFlipScreen extends Screen {
                 else onClose();
                 computedAt = 0;
             }
+            return true;
+        }
+        int column = columnAt(mx, my);
+        if (column >= 0) { // click again to flip between highest and lowest first
+            lowestFirst = column == sortColumn && !lowestFirst;
+            sortColumn = column;
+            scroll = 0;
+            computedAt = 0;
             return true;
         }
         if (mx < left() || mx >= left() + panelWidth() || my < listTop()) return true;
