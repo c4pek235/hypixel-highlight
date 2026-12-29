@@ -41,6 +41,23 @@ Press again for the next one. It does not open the menu for you.
 
 Hypixel treats anything not clearly allowed as disallowed, so use this at your own risk.
 
+## Craft flips
+
+`/craftflip` lists things you can craft from your own items that sell for more than the materials.
+
+- Open each sack, backpack and ender chest page once so the mod can remember it. Open it again after it changes.
+  `/craftflip reset` forgets everything (for example after switching profile). Gemstone and rune sacks are not read.
+- **Margin**: extra coins compared with selling your materials as they are (plus anything you buy), as a percentage.
+- **Gain**: that extra profit for one craft. **Sold/day**: 7-day average demand.
+- **Gain/day** assumes you get 10% of daily sales. The list is sorted by it.
+- Click a flip for its materials; click one you need to buy to open it.
+- **Mostly mine** only shows crafts where at least half of the material value is already yours.
+- Recipe requirements (collections etc.) are shown but not checked.
+
+Data: Hypixel Bazaar API, EliteSkyblock (lowest BIN), [SkyCofl](https://sky.coflnet.com/data) (AH sales),
+[NotEnoughUpdates-REPO](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO) recipes
+(MIT, Copyright (c) 2020 Moulberry; refresh with `tools/gen_craft.py`).
+
 ## Build
 
 This was written against the Fabric 26.2 setup (Mojang names, plugin `net.fabricmc.fabric-loom`),

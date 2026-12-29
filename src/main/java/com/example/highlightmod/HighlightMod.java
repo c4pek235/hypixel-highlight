@@ -28,6 +28,23 @@ public class HighlightMod implements ClientModInitializer {
 
         CommissionClaimKey.register();
 
+        Stash.load();
+        ClientTickEvents.END_CLIENT_TICK.register(Stash::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(CraftFlipScreen::tick);
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) ->
+            dispatcher.register(
+                ClientCommands.literal("craftflip")
+                    .executes(ctx -> {
+                        CraftFlipScreen.request();
+                        return 1;
+                    })
+                    .then(ClientCommands.literal("reset")
+                        .executes(ctx -> {
+                            Stash.reset();
+                            msg(ctx.getSource(), "Forgot remembered storage. Open it again.", GREEN);
+                            return 1;
+                        }))));
+
         CommissionTitle.load();
         ClientTickEvents.END_CLIENT_TICK.register(CommissionTitle::tick);
         HudElementRegistry.addLast(
