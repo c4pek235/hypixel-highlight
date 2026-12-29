@@ -286,12 +286,6 @@ public class CraftFlipScreen extends Screen {
         return prices.containsKey(id) || bin(id) > 0;
     }
 
-    /** What one of this costs to buy. 0 = cannot be bought. */
-    private static double buyPrice(String id) {
-        Price p = prices.get(id);
-        return p != null ? p.buy() : bin(id);
-    }
-
     /** Coins you get for selling one: Bazaar sell offer or a BIN at the lowest, after fees. */
     private static double sellPrice(String id) {
         Price p = prices.get(id);
