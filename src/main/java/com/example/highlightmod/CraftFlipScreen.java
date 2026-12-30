@@ -62,6 +62,7 @@ public class CraftFlipScreen extends Screen {
     private static final class Data {
         Map<String, Info> items;
         List<Recipe> recipes;
+        Set<String> vanilla = Set.of(); // never listed, but still usable as materials
     }
 
     /** buy/sell: instant buy cost and instant sell payout. The last two are items per day. */
@@ -365,7 +366,7 @@ public class CraftFlipScreen extends Screen {
         Map<String, Long> stash = Stash.totals(this.minecraft);
         next:
         for (Recipe r : data.recipes) {
-            if (!sellable(r.id)) continue;
+            if (data.vanilla.contains(r.id) || !sellable(r.id)) continue;
             Plan plan = new Plan(new LinkedHashMap<>(), new LinkedHashMap<>(), new HashMap<>(stash));
             Set<String> path = new HashSet<>();
             path.add(r.id);

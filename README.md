@@ -52,6 +52,7 @@ Hypixel treats anything not clearly allowed as disallowed, so use this at your o
 - **Gain/day** assumes you get 10% of daily sales. Click a column title to sort by it (highest first), click again for lowest first.
 - Click a flip for its materials; click one you need to buy to open it.
 - **Mostly mine** only shows crafts where at least half of the material value is already yours.
+- Plain vanilla items (sticks, planks, wool and so on) are not listed.
 - Recipe requirements (collections etc.) are shown but not checked.
 
 Data: Hypixel Bazaar API, EliteSkyblock (lowest BIN), [SkyCofl](https://sky.coflnet.com/data) (AH sales),
