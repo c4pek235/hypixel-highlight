@@ -59,6 +59,13 @@ Data: Hypixel Bazaar API, EliteSkyblock (lowest BIN), [SkyCofl](https://sky.cofl
 [NotEnoughUpdates-REPO](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO) recipes
 (MIT, Copyright (c) 2020 Moulberry; refresh with `tools/gen_craft.py`).
 
+## SkyBlock XP popup
+
+When you gain SkyBlock XP, a bar slides down from the top with your level on the left, the next on the
+right, and fills up. It reads the **SB Level** line in the tab list, so that widget must be on (`/widget`).
+
+`/sbxp` shows a preview. `/sbxp toggle` turns it off until you restart the game.
+
 ## Build
 
 This was written against the Fabric 26.2 setup (Mojang names, plugin `net.fabricmc.fabric-loom`),

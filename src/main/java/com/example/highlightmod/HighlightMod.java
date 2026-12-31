@@ -45,6 +45,24 @@ public class HighlightMod implements ClientModInitializer {
                             return 1;
                         }))));
 
+        ClientTickEvents.END_CLIENT_TICK.register(SbXpPopup::tick);
+        HudElementRegistry.addLast(
+            Identifier.fromNamespaceAndPath("hypixelhighlight", "sb_xp_popup"),
+            SbXpPopup::render);
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) ->
+            dispatcher.register(
+                ClientCommands.literal("sbxp")
+                    .executes(ctx -> {
+                        SbXpPopup.preview();
+                        return 1;
+                    })
+                    .then(ClientCommands.literal("toggle")
+                        .executes(ctx -> {
+                            SbXpPopup.enabled = !SbXpPopup.enabled;
+                            msg(ctx.getSource(), "SkyBlock XP popup " + (SbXpPopup.enabled ? "ON" : "OFF"), GREEN);
+                            return 1;
+                        }))));
+
         CommissionTitle.load();
         ClientTickEvents.END_CLIENT_TICK.register(CommissionTitle::tick);
         HudElementRegistry.addLast(
