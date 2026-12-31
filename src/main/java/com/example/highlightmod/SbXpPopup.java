@@ -4,7 +4,9 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -23,6 +25,9 @@ public final class SbXpPopup {
     private static final long WAIT_MS = 400;  // after sliding in, before the bar moves
     private static final long FILL_MS = 1500;
     private static final long HOLD_MS = 2000; // after the bar stops
+
+    private static final Identifier ICON =
+        Identifier.fromNamespaceAndPath("hypixelhighlight", "textures/gui/sbxp.png");
 
     public static boolean enabled = true;
 
@@ -124,7 +129,9 @@ public final class SbXpPopup {
         rounded(g, x + 1, y + 1, width - 2, height - 2, 0xF0101018);
 
         String title = "+" + gained + " SkyBlock XP (" + xp + "/100)";
-        g.centeredText(font, title, x + width / 2, y + 5, 0xFF55FFFF);
+        int titleX = x + (width - font.width(title) - 16) / 2; // 12px icon and a 4px gap
+        g.blit(RenderPipelines.GUI_TEXTURED, ICON, titleX, y + 3, 0, 0, 12, 12, 12, 12);
+        g.text(font, title, titleX + 16, y + 5, 0xFF55FFFF, true);
 
         String left = String.valueOf(level);
         String right = String.valueOf(level + 1);
