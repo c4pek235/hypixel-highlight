@@ -91,6 +91,16 @@ public final class SbXpPopup {
         return from + (target() - from) * eased;
     }
 
+    /** Filled box with stepped, pixel-style round corners. */
+    private static void rounded(GuiGraphicsExtractor g, int x, int y, int w, int h, int argb) {
+        int[] inset = {3, 2, 1}; // how far the top and bottom rows are pulled in
+        for (int i = 0; i < inset.length; i++) {
+            g.fill(x + inset[i], y + i, x + w - inset[i], y + i + 1, argb);
+            g.fill(x + inset[i], y + h - 1 - i, x + w - inset[i], y + h - i, argb);
+        }
+        g.fill(x, y + inset.length, x + w, y + h - inset.length, argb);
+    }
+
     public static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
         long now = System.currentTimeMillis();
         long end = fillAt + FILL_MS + HOLD_MS;
@@ -110,8 +120,8 @@ public final class SbXpPopup {
         int level = (int) (value / 100);
         int xp = (int) (value - level * 100);
 
-        g.fill(x, y, x + width, y + height, 0xD0101018);
-        g.outline(x, y, width, height, 0xFF55FFFF);
+        rounded(g, x, y, width, height, 0xFF55FFFF);
+        rounded(g, x + 1, y + 1, width - 2, height - 2, 0xF0101018);
 
         String title = "+" + gained + " SkyBlock XP (" + xp + "/100)";
         g.centeredText(font, title, x + width / 2, y + 5, 0xFF55FFFF);
