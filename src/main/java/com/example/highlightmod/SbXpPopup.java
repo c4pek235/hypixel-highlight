@@ -1,5 +1,6 @@
 package com.example.highlightmod;
 
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -106,7 +107,37 @@ public final class SbXpPopup {
         g.fill(x, y + inset.length, x + w, y + h - inset.length, argb);
     }
 
+    /** The HUD is drawn under open screens, so the popup is also drawn on top of them. */
+    public static void registerScreens() {
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) ->
+            ScreenEvents.afterExtract(screen).register((current, g, mouseX, mouseY, delta) -> {
+                g.nextStratum(); // above items and tooltips
+                draw(g);
+            }));
+    }
+
     public static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
+        if (Minecraft.getInstance().gui.screen() == null) draw(g);
+    }
+
+    /** XP orbs fly up into the end of the bar while it fills. */
+    private static void orbs(GuiGraphicsExtractor g, long now, int endX, int barY) {
+        for (int i = 0; i < 12; i++) {
+            double t = (now - fillAt - i * 90L) / 500.0; // each orb starts a little later
+            if (t < 0 || t >= 1) continue;
+            double eased = t * t;
+            int startX = endX + (i * 37 % 61) - 30;
+            int startY = barY + 30 + (i * 13 % 17);
+            int ox = (int) Math.round(startX + (endX - startX) * eased);
+            int oy = (int) Math.round(startY + (barY - startY) * eased);
+            int colour = (now / 100 + i) % 2 == 0 ? 0xFF80FF20 : 0xFFFFFF55; // flicker like vanilla orbs
+            g.fill(ox - 1, oy - 2, ox + 2, oy + 3, colour);
+            g.fill(ox - 2, oy - 1, ox + 3, oy + 2, colour);
+            g.fill(ox - 1, oy - 1, ox, oy, 0xFFFFFFFF);
+        }
+    }
+
+    private static void draw(GuiGraphicsExtractor g) {
         long now = System.currentTimeMillis();
         long end = fillAt + FILL_MS + HOLD_MS;
         if (!enabled || now >= end + SLIDE_MS) return;
@@ -142,6 +173,9 @@ public final class SbXpPopup {
         int barRight = x + width - 12 - font.width(right);
         g.fill(barLeft, y + 19, barRight, y + 24, 0xFF333344);
         int filled = (int) Math.round((barRight - barLeft) * (value - level * 100) / 100);
-        g.fill(barLeft, y + 19, barLeft + filled, y + 24, 0xFF55FF55);
+        boolean filling = now >= fillAt && now < fillAt + FILL_MS;
+        int barColour = filling && now / 120 % 2 == 0 ? 0xFFAAFF77 : 0xFF55FF55; // pulses while filling
+        g.fill(barLeft, y + 19, barLeft + filled, y + 24, barColour);
+        orbs(g, now, barLeft + filled, y + 21);
     }
 }

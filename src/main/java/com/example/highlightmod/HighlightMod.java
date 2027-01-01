@@ -46,6 +46,7 @@ public class HighlightMod implements ClientModInitializer {
                         }))));
 
         ClientTickEvents.END_CLIENT_TICK.register(SbXpPopup::tick);
+        SbXpPopup.registerScreens();
         HudElementRegistry.addLast(
             Identifier.fromNamespaceAndPath("hypixelhighlight", "sb_xp_popup"),
             SbXpPopup::render);
