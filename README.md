@@ -37,7 +37,8 @@ Turn on the Commissions widget in `/tablist` first.
 
 Bind **Claim commission** in Options > Controls > Key Binds (unbound by default).
 With the Commissions menu open, each press claims the first completed commission.
-Press again for the next one. It does not open the menu for you.
+Press again for the next one. With the **Glacite Mineshaft** menu open (after clicking the portal),
+the same key presses the enter button. It does not open either menu for you.
 
 Hypixel treats anything not clearly allowed as disallowed, so use this at your own risk.
 
