@@ -1,4 +1,4 @@
-# Hypixel Mob Highlight (Fabric, client-side) - Minecraft 26.2
+# SkyBlock Toolbox
 
 Adds a `/highlight` command that outlines mobs through walls using Minecraft's own glow outline.
 Nothing is sent to the server; the command is handled entirely on your client.
